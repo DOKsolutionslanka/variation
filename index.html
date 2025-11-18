@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Budget Variance Analysis Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 30px 40px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 40px;
+        }
+        
+        .controls {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            border: 2px solid #e9ecef;
+        }
+        
+        .controls h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.3em;
+        }
+        
+        .dropdown-container {
+            margin-bottom: 20px;
+        }
+        
+        .dropdown-container label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #495057;
+            font-size: 1em;
+        }
+        
+        select {
+            width: 100%;
+            padding: 12px 15px;
+            font-size: 1em;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            background-color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        select:hover {
+            border-color: #667eea;
+        }
+        
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .selected-categories {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border: 2px solid #dee2e6;
+            min-height: 60px;
+        }
+        
+        .selected-categories h4 {
+            font-size: 0.9em;
+            color: #6c757d;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .selected-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+        
+        .tag .remove {
+            margin-left: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.2em;
+            opacity: 0.8;
+            transition: opacity 0.2s;
+        }
+        
+        .tag .remove:hover {
+            opacity: 1;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 30px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+        
+        .btn-refresh {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-refresh:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+        
+        .chart-container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            position: relative;
+            height: 600px;
+        }
+        
+        .data-table-container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            margin-top: 30px;
+            overflow-x: auto;
+        }
+        
+        .data-table-container h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.3em;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9em;
+        }
+        
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .category-header {
+            background-color: #e9ecef;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .actual-row {
+            color: #dc3545;
+        }
+        
+        .budget-row {
+            color: #28a745;
+        }
+        
+        .variance-row {
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .positive-variance {
+            color: #28a745;
+        }
+        
+        .negative-variance {
+            color: #dc3545;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-top: 25px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 18px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .stat-card h4 {
+            font-size: 0.8em;
+            opacity: 0.9;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .stat-card p {
+            font-size: 1.5em;
+            font-weight: 700;
+        }
+        
+        #noDataMessage, #loadingMessage {
+            text-align: center;
+            padding: 100px 20px;
+            color: #6c757d;
+            font-size: 1.2em;
+        }
+        
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Budget Variance Analysis</h1>
+            <p>DOK</p>
+        </div>
+        
+        <div class="content">
+            <div class="controls">
+                <h3>Select Expense Categories</h3>
+                <div class="dropdown-container">
+                    <label for="categoryDropdown">Choose categories to analyze:</label>
+                    <select id="categoryDropdown" multiple size="10">
+                        <option value="" disabled>Loading categories...</option>
+                    </select>
+                </div>
+                <div class="selected-categories">
+                    <h4>Selected Categories:</h4>
+                    <div class="selected-tags" id="selectedTags">
+                        <span style="color: #6c757d; font-style: italic;">No categories selected</span>
+                    </div>
+                </div>
+                <div class="button-group">
+                    <button class="btn-primary" onclick="updateChart()">Update Chart</button>
+                    <button class="btn-secondary" onclick="selectAll()">Select All</button>
+                    <button class="btn-secondary" onclick="deselectAll()">Deselect All</button>
+                    <button class="btn-refresh" onclick="refreshData()">🔄 Refresh Data</button>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <canvas id="varianceChart"></canvas>
+                <div id="noDataMessage" style="display: none;">
+                    <p>👆 Please select at least one expense category to view the chart</p>
+                </div>
+            </div>
+            
+            <div class="data-table-container" id="dataTableContainer" style="display: none;">
+                <h3>📋 Detailed Breakdown: Actual vs Budget</h3>
+                <table id="dataTable">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Type</th>
+                            <th>Apr-25</th>
+                            <th>May-25</th>
+                            <th>Jun-25</th>
+                            <th>Jul-25</th>
+                            <th>Aug-25</th>
+                            <th>Sep-25</th>
+                            <th>Oct-25</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody">
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="stats" id="statsContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        let budgetData = [];
+        let months = [];
+        let chart = null;
+        const SHEET_ID = '1k_wBLogReiHjsfVt319EjVMT4-NGX5M1R-nBGi2MYck';
+        const GID = '0'; // Sheet GID from your URL
+        
+        async function loadDataFromGoogleSheet() {
+            try {
+                const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
+                
+                const response = await fetch(url);
+                const csvText = await response.text();
+                
+                Papa.parse(csvText, {
+                    complete: function(results) {
+                        processSheetData(results.data);
+                    },
+                    error: function(error) {
+                        console.error('Error parsing CSV:', error);
+                        document.getElementById('loadingMessage').innerHTML = 
+                            '<p style="color: red;">Error loading data. Please check the sheet URL.</p>';
+                    }
+                });
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                document.getElementById('loadingMessage').innerHTML = 
+                    '<p style="color: red;">Error loading data. Please check the sheet URL.</p>';
+            }
+        }
+        
+        function processSheetData(data) {
+            budgetData = [];
+            months = [];
+            
+            // Find header row (row with "Apr-25", "May-25", etc.)
+            let headerRowIndex = -1;
+            for (let i = 0; i < data.length; i++) {
+                if (data[i].some(cell => cell && (cell.includes('Apr-25') || cell.includes('Apr-2025')))) {
+                    headerRowIndex = i;
+                    break;
+                }
+            }
+            
+            if (headerRowIndex === -1) {
+                console.error('Could not find header row');
+                return;
+            }
+            
+            // Month names
+            months = ['Apr-25', 'May-25', 'Jun-25', 'Jul-25', 'Aug-25', 'Sep-25', 'Oct-25'];
+            
+            // Actual value columns: L=11, M=12, N=13, O=14, P=15, Q=16, R=17
+            const actualColumns = [11, 12, 13, 14, 15, 16, 17];
+            // Budget column: T=19
+            const budgetColumn = 19;
+            
+            // Process data rows
+            for (let i = headerRowIndex + 1; i < data.length; i++) {
+                const row = data[i];
+                if (row[0] && row[1]) { // Check if Site code and Description exist
+                    const item = {
+                        code: row[0].trim(),
+                        description: row[1].trim(),
+                        values: [],
+                        actualValues: [],
+                        budgetValue: 0
+                    };
+                    
+                    // Get budget value (fixed for all months)
+                    const budgetValue = parseFloat(row[budgetColumn]?.replace(/,/g, '') || 0);
+                    item.budgetValue = budgetValue;
+                    
+                    // Calculate variance for each month: Budget - Actual
+                    for (let colIndex of actualColumns) {
+                        const actualValue = parseFloat(row[colIndex]?.replace(/,/g, '') || 0);
+                        item.actualValues.push(actualValue);
+                        const variance = budgetValue - actualValue;
+                        item.values.push(variance);
+                    }
+                    
+                    budgetData.push(item);
+                }
+            }
+            
+            initializeCategoryList();
+        }
+        
+        function initializeCategoryList() {
+            const dropdown = document.getElementById('categoryDropdown');
+            dropdown.innerHTML = '';
+            
+            if (budgetData.length === 0) {
+                dropdown.innerHTML = '<option disabled>No data found in the sheet</option>';
+                return;
+            }
+            
+            budgetData.forEach((item, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${item.code} - ${item.description}`;
+                dropdown.appendChild(option);
+            });
+            
+            // Add change listener to update selected tags
+            dropdown.addEventListener('change', updateSelectedTags);
+        }
+        
+        function updateSelectedTags() {
+            const dropdown = document.getElementById('categoryDropdown');
+            const selectedOptions = Array.from(dropdown.selectedOptions);
+            const tagsContainer = document.getElementById('selectedTags');
+            
+            if (selectedOptions.length === 0) {
+                tagsContainer.innerHTML = '<span style="color: #6c757d; font-style: italic;">No categories selected</span>';
+                return;
+            }
+            
+            tagsContainer.innerHTML = '';
+            selectedOptions.forEach(option => {
+                const tag = document.createElement('span');
+                tag.className = 'tag';
+                const item = budgetData[option.value];
+                tag.innerHTML = `
+                    ${item.code} - ${item.description}
+                    <span class="remove" onclick="removeCategory(${option.value})">×</span>
+                `;
+                tagsContainer.appendChild(tag);
+            });
+        }
+        
+        function removeCategory(index) {
+            const dropdown = document.getElementById('categoryDropdown');
+            const option = dropdown.querySelector(`option[value="${index}"]`);
+            if (option) {
+                option.selected = false;
+                updateSelectedTags();
+            }
+        }
+        
+        function selectAll() {
+            const dropdown = document.getElementById('categoryDropdown');
+            Array.from(dropdown.options).forEach(option => option.selected = true);
+            updateSelectedTags();
+        }
+        
+        function deselectAll() {
+            const dropdown = document.getElementById('categoryDropdown');
+            Array.from(dropdown.options).forEach(option => option.selected = false);
+            updateSelectedTags();
+            if (chart) {
+                chart.destroy();
+                chart = null;
+            }
+            document.getElementById('noDataMessage').style.display = 'block';
+            document.getElementById('statsContainer').innerHTML = '';
+        }
+        
+        function getRandomColor(index) {
+            const colors = [
+                'rgba(102, 126, 234, 1)',
+                'rgba(118, 75, 162, 1)',
+                'rgba(237, 100, 166, 1)',
+                'rgba(255, 154, 158, 1)',
+                'rgba(250, 208, 137, 1)',
+                'rgba(52, 211, 153, 1)',
+                'rgba(59, 130, 246, 1)',
+                'rgba(139, 92, 246, 1)',
+                'rgba(236, 72, 153, 1)',
+                'rgba(251, 146, 60, 1)',
+                'rgba(34, 197, 94, 1)',
+                'rgba(168, 85, 247, 1)',
+                'rgba(244, 63, 94, 1)',
+                'rgba(6, 182, 212, 1)'
+            ];
+            return colors[index % colors.length];
+        }
+        
+        function updateChart() {
+            const dropdown = document.getElementById('categoryDropdown');
+            const selectedCategories = Array.from(dropdown.selectedOptions).map(opt => parseInt(opt.value));
+
+            if (selectedCategories.length === 0) {
+                if (chart) {
+                    chart.destroy();
+                    chart = null;
+                }
+                document.getElementById('noDataMessage').style.display = 'block';
+                document.getElementById('statsContainer').innerHTML = '';
+                return;
+            }
+
+            document.getElementById('noDataMessage').style.display = 'none';
+
+            const datasets = selectedCategories.map((index, i) => {
+                const item = budgetData[index];
+                const color = getRandomColor(i);
+                return {
+                    label: `${item.code} - ${item.description}`,
+                    data: item.values,
+                    backgroundColor: color,
+                    borderColor: color,
+                    borderWidth: 2,
+                    fill: false,
+                    tension: 0,
+                    pointRadius: 5,
+                    pointHoverRadius: 7,
+                    pointBackgroundColor: color,
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2
+                };
+            });
+
+            const ctx = document.getElementById('varianceChart').getContext('2d');
+            
+            if (chart) {
+                chart.destroy();
+            }
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Monthly Budget Variance (Budget - Actual) in Rs.',
+                            font: {
+                                size: 18,
+                                weight: 'bold'
+                            },
+                            padding: 20
+                        },
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                boxWidth: 15,
+                                padding: 15,
+                                font: {
+                                    size: 11
+                                },
+                                usePointStyle: true
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            padding: 12,
+                            titleFont: {
+                                size: 14
+                            },
+                            bodyFont: {
+                                size: 13
+                            },
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    label += 'Rs. ' + new Intl.NumberFormat('en-LK', {
+                                        minimumFractionDigits: 0,
+                                        maximumFractionDigits: 0
+                                    }).format(context.parsed.y);
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value) {
+                                    return 'Rs. ' + new Intl.NumberFormat('en-LK', {
+                                        minimumFractionDigits: 0,
+                                        maximumFractionDigits: 0
+                                    }).format(value);
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+
+            updateStats(selectedCategories);
+            updateDataTable(selectedCategories);
+        }
+        
+        function updateStats(selectedCategories) {
+            const statsContainer = document.getElementById('statsContainer');
+            statsContainer.innerHTML = '';
+
+            let totalVariance = 0;
+            let maxNegative = 0;
+            let maxPositive = 0;
+
+            selectedCategories.forEach(index => {
+                const item = budgetData[index];
+                item.values.forEach(value => {
+                    totalVariance += value;
+                    if (value < maxNegative) maxNegative = value;
+                    if (value > maxPositive) maxPositive = value;
+                });
+            });
+
+            const stats = [
+                { title: 'Total Variance', value: totalVariance },
+                { title: 'Largest Negative Variance', value: maxNegative },
+                { title: 'Largest Positive Variance', value: maxPositive },
+                { title: 'Categories Selected', value: selectedCategories.length, isCurrency: false }
+            ];
+
+            stats.forEach(stat => {
+                const card = document.createElement('div');
+                card.className = 'stat-card';
+                const formattedValue = stat.isCurrency === false 
+                    ? stat.value 
+                    : 'Rs. ' + new Intl.NumberFormat('en-LK', {
+                        minimumFractionDigits: 0,
+                        maximumFractionDigits: 0
+                    }).format(stat.value);
+                card.innerHTML = `
+                    <h4>${stat.title}</h4>
+                    <p>${formattedValue}</p>
+                `;
+                statsContainer.appendChild(card);
+            });
+        }
+        
+        function updateDataTable(selectedCategories) {
+            const tableContainer = document.getElementById('dataTableContainer');
+            const tableBody = document.getElementById('dataTableBody');
+            
+            if (selectedCategories.length === 0) {
+                tableContainer.style.display = 'none';
+                return;
+            }
+            
+            tableContainer.style.display = 'block';
+            tableBody.innerHTML = '';
+            
+            selectedCategories.forEach(index => {
+                const item = budgetData[index];
+                
+                // Category header row
+                const headerRow = document.createElement('tr');
+                headerRow.className = 'category-header';
+                headerRow.innerHTML = `
+                    <td colspan="9"><strong>${item.code} - ${item.description}</strong></td>
+                `;
+                tableBody.appendChild(headerRow);
+                
+                // Actual values row
+                const actualRow = document.createElement('tr');
+                actualRow.className = 'actual-row';
+                let actualCells = '<td></td><td>Actual</td>';
+                item.actualValues.forEach(value => {
+                    actualCells += `<td>Rs. ${new Intl.NumberFormat('en-LK').format(value)}</td>`;
+                });
+                actualRow.innerHTML = actualCells;
+                tableBody.appendChild(actualRow);
+                
+                // Budget values row
+                const budgetRow = document.createElement('tr');
+                budgetRow.className = 'budget-row';
+                let budgetCells = '<td></td><td>Budget</td>';
+                for (let i = 0; i < 7; i++) {
+                    budgetCells += `<td>Rs. ${new Intl.NumberFormat('en-LK').format(item.budgetValue)}</td>`;
+                }
+                budgetRow.innerHTML = budgetCells;
+                tableBody.appendChild(budgetRow);
+                
+                // Variance values row
+                const varianceRow = document.createElement('tr');
+                varianceRow.className = 'variance-row';
+                let varianceCells = '<td></td><td>Variance</td>';
+                item.values.forEach(value => {
+                    const colorClass = value >= 0 ? 'positive-variance' : 'negative-variance';
+                    varianceCells += `<td class="${colorClass}">Rs. ${new Intl.NumberFormat('en-LK').format(value)}</td>`;
+                });
+                varianceRow.innerHTML = varianceCells;
+                tableBody.appendChild(varianceRow);
+            });
+        }
+        
+        function refreshData() {
+            const dropdown = document.getElementById('categoryDropdown');
+            dropdown.innerHTML = '<option disabled>Loading categories...</option>';
+            const tagsContainer = document.getElementById('selectedTags');
+            tagsContainer.innerHTML = '<span style="color: #6c757d; font-style: italic;">Loading...</span>';
+            
+            if (chart) {
+                chart.destroy();
+                chart = null;
+            }
+            document.getElementById('statsContainer').innerHTML = '';
+            loadDataFromGoogleSheet();
+        }
+        
+        // Load data on page load
+        loadDataFromGoogleSheet();
+    </script>
+</body>
+</html>
